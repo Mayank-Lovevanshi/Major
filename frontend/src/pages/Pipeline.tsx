@@ -1,9 +1,55 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
+import { apiErrorMessage } from '../utils/apiErrors';
+
+const workflowSteps = [
+  { id: 'DISCOVERY', label: 'Discovery', detail: 'Find companies matching your query' },
+  { id: 'RESEARCH', label: 'Website research', detail: 'Collect public company evidence' },
+  { id: 'SCORING', label: 'Qualification', detail: 'Score leads against your criteria' },
+  { id: 'RAG_INDEXING', label: 'Indexing', detail: 'Prepare research for AI workflows' },
+];
+
+type PipelineRunStatus = {
+  status: string;
+  stage: string;
+  discoveredCount: number;
+  processedCount: number;
+  errorMessage: string | null;
+  metrics: {
+    ragSuccessfulCount: number;
+    ragFailedCount: number;
+    ragSkippedCount: number;
+    ragQueuedCount: number;
+    ragRunningCount: number;
+    ragIndexingStatus: string;
+  } | null;
+};
+
+const activePipelineStatuses = new Set(['QUEUED', 'RUNNING']);
+
+function waitForNextPoll(delay: number, signal: AbortSignal) {
+  return new Promise<boolean>((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve(true);
+    }, delay);
+    const cancel = () => {
+      window.clearTimeout(timeout);
+      resolve(false);
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
 
 export default function Pipeline() {
   const navigate = useNavigate();
+  const pollController = useRef<AbortController | null>(null);
   const [form, setForm] = useState({
     query: '',
     industry: '',
@@ -20,10 +66,15 @@ export default function Pipeline() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [progress, setProgress] = useState('');
+  const [runStatus, setRunStatus] = useState<PipelineRunStatus | null>(null);
+  useEffect(() => () => pollController.current?.abort(), []);
   const splitList = (value: string) => value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
   const submit = async (event: FormEvent) => {
-    event.preventDefault(); setLoading(true); setError(''); setProgress('Queueing pipeline...');
+    event.preventDefault();
+    if (pollController.current) return;
+    const controller = new AbortController();
+    pollController.current = controller;
+    setLoading(true); setError(''); setRunStatus(null);
     try {
       const { data: run } = await api.post<{ runId: number }>('/pipeline/runs', {
         query: form.query,
@@ -40,32 +91,27 @@ export default function Pipeline() {
           mandatoryCriteria: splitList(form.mandatoryCriteria),
           optionalCriteria: splitList(form.optionalCriteria),
         },
-      });
-      while (true) {
+      }, { signal: controller.signal });
+      while (!controller.signal.aborted) {
         const { data: status } = await api.get<{
-          status: string;
-          stage: string;
-          discoveredCount: number;
-          processedCount: number;
-          errorMessage: string | null;
-        }>(`/pipeline/runs/${run.runId}`);
-        if (status.status === 'COMPLETED') {
-          navigate('/leads');
+          status: string; stage: string; discoveredCount: number; processedCount: number;
+          errorMessage: string | null; metrics: PipelineRunStatus['metrics'];
+        }>(`/pipeline/runs/${run.runId}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setRunStatus(status);
+        if (!activePipelineStatuses.has(status.status)) {
+          if (status.status === 'COMPLETED') navigate('/leads');
+          else setError(status.errorMessage || 'Pipeline execution failed');
           return;
         }
-        if (status.status === 'FAILED') {
-          setError(status.errorMessage || 'Pipeline execution failed');
-          setProgress('');
-          return;
-        }
-        const stage = status.stage.toLowerCase().replaceAll('_', ' ');
-        setProgress(status.discoveredCount > 0
-          ? `${stage}: ${status.processedCount} of ${status.discoveredCount} companies`
-          : `Pipeline ${stage}...`);
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        if (!await waitForNextPoll(1000, controller.signal)) return;
       }
-    } catch (err: any) { setError(err?.response?.data?.error || 'Pipeline execution failed'); }
-    finally { setLoading(false); }
+    } catch (err: unknown) {
+      if (!controller.signal.aborted) setError(apiErrorMessage(err, 'Pipeline execution failed'));
+    } finally {
+      if (pollController.current === controller) pollController.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
   };
   return (
     <>
@@ -74,8 +120,11 @@ export default function Pipeline() {
         <section className="panel">
           <div className="panel-heading"><div><p className="eyebrow">Discovery criteria</p><h2>Search parameters</h2></div></div>
           <form className="form-stack pipeline-form" onSubmit={submit}>
-            {error && <div className="error-state">{error}</div>}
-            {progress && <div role="status" aria-live="polite">{progress}</div>}
+            {error && <div className="error-state" role="alert">{error}</div>}
+            {loading && <div className="pipeline-progress" role="status" aria-live="polite">
+              <strong>{runStatus ? `Pipeline ${runStatus.stage.toLowerCase().replaceAll('_', ' ')}` : 'Queueing pipeline...'}</strong>
+              {runStatus && runStatus.discoveredCount > 0 && <span>{runStatus.processedCount} of {runStatus.discoveredCount} companies processed</span>}
+            </div>}
             <label>Search query<textarea value={form.query} onChange={(e) => setForm({...form, query: e.target.value})} placeholder="Cold chain logistics companies in the Midwest" required /></label>
             <div className="form-grid"><label>Discovery industry filter<input value={form.industry} onChange={(e) => setForm({...form, industry: e.target.value})} placeholder="Logistics" /></label><label>Discovery location filter<input value={form.location} onChange={(e) => setForm({...form, location: e.target.value})} placeholder="United States" /></label></div>
             <label>Target company URL (optional)<input type="url" value={form.targetUrl} onChange={(e) => setForm({...form, targetUrl: e.target.value})} placeholder="https://example.com" /></label>
@@ -95,7 +144,28 @@ export default function Pipeline() {
             <button className="button primary" type="submit" disabled={loading}><span className="material-symbols-outlined">{loading ? 'progress_activity' : 'rocket_launch'}</span>{loading ? 'Running pipeline...' : 'Run pipeline'}</button>
           </form>
         </section>
-        <aside className="panel process-panel"><p className="eyebrow">Agent workflow</p><h2>Execution plan</h2>{['Discovery','Website research','Evidence extraction','Lead scoring','Outreach draft'].map((step, index) => <div className="process-step" key={step}><span>{index + 1}</span><div><strong>{step}</strong><p>{index === 0 ? 'Search configured sources' : index === 4 ? 'Human approval required' : 'Store grounded evidence'}</p></div></div>)}</aside>
+        <aside className="panel process-panel" aria-label="Pipeline progress">
+          <p className="eyebrow">Pipeline workflow</p><h2>Execution progress</h2>
+          {workflowSteps.map((step, index) => {
+            const activeIndex = workflowSteps.findIndex(({ id }) => id === runStatus?.stage);
+            const complete = runStatus?.stage === 'COMPLETED' || (activeIndex >= 0 && index < activeIndex);
+            const active = loading && runStatus?.stage === step.id;
+            return <div className={`process-step${complete ? ' complete' : ''}${active ? ' active' : ''}`} key={step.id} aria-current={active ? 'step' : undefined}>
+              <span>{complete ? '✓' : index + 1}</span>
+              <div><strong>{step.label}</strong><p>{step.detail}</p></div>
+            </div>;
+          })}
+          {runStatus && runStatus.discoveredCount > 0 && <p className="pipeline-count" aria-live="polite">{runStatus.processedCount} / {runStatus.discoveredCount} companies processed</p>}
+          {runStatus?.metrics && (
+            <p className="pipeline-count" aria-live="polite">
+              RAG: {runStatus.metrics.ragIndexingStatus} · queued {runStatus.metrics.ragQueuedCount}
+              · running {runStatus.metrics.ragRunningCount}
+              · successful {runStatus.metrics.ragSuccessfulCount}
+              · failed {runStatus.metrics.ragFailedCount}
+            </p>
+          )}
+          {error && runStatus?.stage && <p className="pipeline-failed">Stopped during {runStatus.stage.toLowerCase().replaceAll('_', ' ')}</p>}
+        </aside>
       </div>
     </>
   );

@@ -16,7 +16,7 @@ api.interceptors.response.use(
     if (error?.response?.status === 401) {
       localStorage.removeItem('leadscout_token');
       localStorage.removeItem('leadscout_user');
-      if (window.location.pathname !== '/login') window.location.assign('/login');
+      window.dispatchEvent(new Event('leadscout:unauthorized'));
     }
     return Promise.reject(error);
   },

@@ -7,4 +7,5 @@ dist/
 .idea/
 .DS_Store
 *.mv.db
-*.trace.db
+*.trace.db/backend-git-backup/
+/backend-git-backup/

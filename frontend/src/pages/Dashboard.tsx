@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import api from '../api';
+import { apiErrorMessage } from '../utils/apiErrors';
 
 type DashboardData = {
   totalCompanies: number; qualifiedLeads: number; hotLeads: number; warmLeads: number;
@@ -12,7 +13,13 @@ export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    api.get('/dashboard').then(({ data }) => setData(data)).catch((err) => setError(err?.response?.data?.error || 'Unable to load dashboard'));
+    const controller = new AbortController();
+    api.get('/dashboard', { signal: controller.signal })
+      .then(({ data }) => setData(data))
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(apiErrorMessage(err, 'Unable to load dashboard'));
+      });
+    return () => controller.abort();
   }, []);
   if (error) return <div className="error-state">{error}</div>;
   if (!data) return <div className="loading-state">Loading dashboard...</div>;

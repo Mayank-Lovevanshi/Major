@@ -21,10 +21,13 @@ LeadScout-AI is a full-stack B2B lead discovery workspace built with Spring Boot
 
 ```bash
 cd backend/lead-scout
+cp -n ../../.env.example ../../.env
+# Edit ../../.env and add your API keys.
 ./mvnw spring-boot:run
 ```
 
-The backend uses H2 by default at `./data/leadscout`. MySQL can be enabled with:
+The backend loads settings from the repository-root `.env` file (which is ignored
+by Git). It uses H2 by default at `./data/leadscout`. MySQL can be enabled with:
 
 ```bash
 export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/leadscout?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
@@ -71,6 +74,9 @@ npm test
 ## External integrations
 
 Set `SERPER_API_KEY` for live discovery. Serper is separate from LLM providers.
+The root `.env.example` has a Gemini-ready configuration; copy it to `.env` and
+replace `GEMINI_API_KEY` with your key. The backend defaults to native Gemini,
+which uses the official Gemini API URL when `LLM_BASE_URL` is blank.
 
 The backend supports native Gemini and any provider that implements the OpenAI
 Chat Completions and embeddings APIs. Configure chat and embeddings independently:
@@ -99,18 +105,41 @@ export EMBEDDING_MODEL='your-embedding-model'
 
 Set `SERPER_API_KEY` separately if the pipeline should discover companies through
 live search. Start the backend from the same terminal after exporting credentials.
+Candidate filtering can be tuned with `SERPER_EXCLUDED_DOMAINS`, a comma-separated
+domain list; candidates also need title/snippet relevance to the requested search.
 
 Keep all API keys in environment variables, not in this file. RAG indexing is
 optional and runs asynchronously after lead persistence; an embedding-provider
-failure is logged without rolling back discovered leads. Pipeline jobs use a
-database-backed queue and a bounded worker pool. Configure `PIPELINE_WORKER_THREADS`
-(default `2`), `PIPELINE_QUEUE_CAPACITY` (default `50`), and
-`PIPELINE_POLL_INTERVAL_MS` (default `1000`) to tune it.
+failure is logged without rolling back discovered leads. Indexing jobs are
+deduplicated by company and embedding profile, retry transient failures, and are
+visible through the owner-scoped `GET /api/pipeline/rag-indexing` endpoint.
+Configure `RAG_INDEXING_WORKER_THREADS` (default `2`),
+`RAG_INDEXING_QUEUE_CAPACITY` (default `50`), `RAG_INDEXING_MAX_ATTEMPTS`
+(default `3`), `RAG_INDEXING_RETRY_BASE_DELAY_MS` (default `1000`), and
+`RAG_INDEXING_STALE_RUNNING_TIMEOUT_MS` (default `300000`) to tune it.
+Pipeline jobs use a separate database-backed queue and bounded worker pool.
+Configure `PIPELINE_WORKER_THREADS` (default `2`), `PIPELINE_QUEUE_CAPACITY`
+(default `50`), and `PIPELINE_POLL_INTERVAL_MS` (default `1000`) to tune it.
+Website research only connects to publicly routable addresses, revalidates every
+redirect destination, observes robots.txt, and throttles requests per host.
+Configure `RESEARCH_TIMEOUT_MS` (default `8000`), `RESEARCH_MAX_RESPONSE_BYTES`
+(default `2097152`), `RESEARCH_DOMAIN_DELAY_MS` (default `1000`),
+`RESEARCH_RETRY_MAX_ATTEMPTS` (default `2`), and
+`RESEARCH_RETRY_BASE_DELAY_MS` (default `200`) to tune request limits.
+Per-company scrape status, timestamp, failure category, and details are stored
+and returned by the lead API.
 Stored vectors are isolated by provider,
 endpoint, and model, so switching embedding providers will index compatible
 vectors rather than mixing dimensions or vector spaces.
 Existing leads need a fresh pipeline run to generate vectors for a newly selected
 embedding provider/model.
+AI analysis, strategy, and outreach use versioned prompt templates, validate
+strict JSON outputs, and retain versioned results with claim-level source
+citations. Provider calls use bounded retries and a circuit breaker; configure
+`LLM_RETRY_MAX_ATTEMPTS` (3), `LLM_RETRY_BASE_DELAY_MS` (200),
+`LLM_CIRCUIT_FAILURE_THRESHOLD` (5), and `LLM_CIRCUIT_OPEN_MS` (30000).
+`POST /api/leads/{id}/ai-workflow` runs analysis, strategy, then creates an
+unsent outreach draft. The response marks the draft as requiring human approval.
 
 Lead discovery works independently from qualification. Evidence-based
 qualification requires a configured chat provider and a product/service
@@ -137,6 +166,10 @@ export SPRING_DATASOURCE_PASSWORD='change-me'
 ```
 
 Flyway migrations are in `src/main/resources/db/migration/`.
+The default H2 profile uses the H2-specific migrations in
+`src/main/resources/db/migration-h2/`; existing H2 databases without Flyway
+history are baselined at version 13 and upgraded without recreating the database.
+Hibernate validates the migrated schema at startup.
 
 ## API overview
 
@@ -145,10 +178,16 @@ Flyway migrations are in `src/main/resources/db/migration/`.
 - `GET /api/auth/me`
 - `GET /api/dashboard`
 - `POST /api/pipeline/runs` (returns `202 Accepted` with a run ID)
-- `GET /api/pipeline/runs/{runId}` (poll status, stage, and results)
+- `GET /api/pipeline/runs/{runId}` (poll terminal status, stage metrics, and results)
+- `GET /api/pipeline/runs/{runId}/logs` (owner-scoped execution logs)
+- `GET /api/pipeline/rag-indexing` (owner-scoped asynchronous indexing status)
 - `GET /api/leads`
 - `GET /api/leads/{id}`
 - `POST /api/leads/{id}/qualification` (owner-scoped requalification; optional qualification-context JSON body)
+- `POST /api/leads/{id}/analysis`
+- `POST /api/leads/{id}/strategy`
+- `POST /api/leads/{id}/outreach/generate`
+- `POST /api/leads/{id}/ai-workflow` (run the AI stages in order; creates a review-only draft)
 - `PATCH /api/leads/{id}/status`
 - `PATCH /api/leads/{id}/outreach`
 - `GET /api/leads/export.csv`
