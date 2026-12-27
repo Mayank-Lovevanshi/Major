@@ -65,6 +65,7 @@ cd backend/lead-scout
 
 cd ../../frontend
 npm run build
+npm test
 ```
 
 ## External integrations
@@ -111,9 +112,17 @@ vectors rather than mixing dimensions or vector spaces.
 Existing leads need a fresh pipeline run to generate vectors for a newly selected
 embedding provider/model.
 
-With no LLM credentials, lead discovery and deterministic evidence-grounded
-scoring still work; AI analysis, strategy, and outreach generation require a
-configured chat provider.
+Lead discovery works independently from qualification. Evidence-based
+qualification requires a configured chat provider and a product/service
+description in the pipeline's qualification context. Missing context or research
+is surfaced as `INSUFFICIENT_DATA`; provider and invalid-response failures are
+surfaced as `FAILED`. The backend validates cited evidence, calculates the
+weighted score, and classifies qualified leads deterministically. Existing
+pre-model scores are marked and displayed as legacy. Configure the default HOT
+and WARM thresholds with `QUALIFICATION_HOT_THRESHOLD` (75) and
+`QUALIFICATION_WARM_THRESHOLD` (45). Unknown mandatory criteria prevent a
+classification; a verified mandatory criterion that is not met forces a COLD
+category even if the point total crosses the HOT threshold.
 
 ## MySQL and Flyway
 
@@ -139,6 +148,7 @@ Flyway migrations are in `src/main/resources/db/migration/`.
 - `GET /api/pipeline/runs/{runId}` (poll status, stage, and results)
 - `GET /api/leads`
 - `GET /api/leads/{id}`
+- `POST /api/leads/{id}/qualification` (owner-scoped requalification; optional qualification-context JSON body)
 - `PATCH /api/leads/{id}/status`
 - `PATCH /api/leads/{id}/outreach`
 - `GET /api/leads/export.csv`
@@ -149,6 +159,8 @@ All lead and pipeline endpoints require `Authorization: Bearer <JWT>`.
 
 - Passwords use BCrypt; APIs use JWT authentication.
 - Lead data is scoped to the authenticated user.
+- Discovery industry/location filters are separate from verified company attributes and qualification targets.
+- Qualification evidence, scoring breakdowns, context snapshots, failures, and requalification attempts are persisted.
 - Direct URL extraction uses Jsoup and a public-site timeout.
 - Outreach drafts always require human review and are not sent automatically.
 - Live LLM and vector/RAG storage still require provider credentials and service configuration.
