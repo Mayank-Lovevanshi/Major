@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In | LeadScout-AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Spline+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-card">
+      <header class="auth-header">
+        <span class="brand-mark material-symbols-outlined">radar</span>
+        <h1>Sign in to LeadScout-AI</h1>
+        <p>Access your local B2B lead intelligence workspace.</p>
+      </header>
+      <div class="success-state auth-success">Signed in successfully. Redirecting to your workspace.</div>
+      <form class="form-stack">
+        <label>Email<input type="email" value="aanya.sharma@example.com" readonly></label>
+        <label>Password<input type="password" value="LeadScout2026" readonly></label>
+        <a class="button primary" href="tc09-dashboard.html">Sign in</a>
+      </form>
+      <div class="validation-stack">
+        <div class="error-state">Unable to sign in. Check your email and password.</div>
+        <div class="error-state">Email and password are required.</div>
+      </div>
+      <footer class="auth-footer">New to LeadScout-AI? <a href="tc01-registration.html">Create an account</a></footer>
+    </section>
+  </main>
+</body>
+</html>

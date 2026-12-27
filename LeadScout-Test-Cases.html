@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeadScout-AI | Test Cases</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #172033;
+      background: #f3f5f9;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-snap-type: y mandatory; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+    }
+
+    .slide {
+      min-height: 100vh;
+      padding: 74px 32px 32px;
+      display: grid;
+      place-items: center;
+      scroll-snap-align: start;
+      position: relative;
+    }
+
+    .topbar {
+      position: fixed;
+      inset: 0 0 auto;
+      height: 54px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fff;
+      background: #16233c;
+      z-index: 10;
+      box-shadow: 0 2px 12px #17203322;
+    }
+
+    .brand { font-weight: 700; letter-spacing: .02em; }
+
+    .nav {
+      display: flex;
+      gap: 7px;
+    }
+
+    .nav a {
+      color: #dce7ff;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 8px;
+      border: 1px solid #ffffff3b;
+      border-radius: 6px;
+    }
+
+    .card {
+      width: min(1120px, 100%);
+      background: #fff;
+      padding: 28px 34px 22px;
+      border: 1px solid #cbd3df;
+      box-shadow: 0 12px 36px #17203312;
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #50617d;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 24px;
+      text-align: center;
+      font-size: clamp(22px, 2.8vw, 32px);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: clamp(14px, 1.35vw, 17px);
+      line-height: 1.55;
+    }
+
+    th, td {
+      border: 1px solid #aeb8c7;
+      padding: 13px 15px;
+      vertical-align: middle;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      width: 25%;
+      background: #dce6f6;
+      text-align: left;
+      font-weight: 700;
+    }
+
+    td { background: #fff; }
+    code { color: #163d77; font-family: Menlo, Consolas, monospace; font-size: .92em; }
+
+    .pending {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 99px;
+      color: #805500;
+      background: #fff1c2;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .note {
+      margin: 14px 0 0;
+      color: #5d6879;
+      font-size: 12px;
+      text-align: right;
+    }
+
+    @media (max-width: 700px) {
+      .slide { padding: 66px 12px 16px; }
+      .topbar {
+        padding: 0 8px;
+        justify-content: flex-start;
+        gap: 8px;
+        overflow-x: auto;
+      }
+      .brand { flex: 0 0 auto; font-size: 11px; }
+      .nav { flex: 0 0 auto; gap: 3px; }
+      .nav a { padding: 5px; font-size: 10px; }
+      .card { width: 100%; min-width: 0; padding: 16px 12px; }
+      h1 { margin-bottom: 14px; }
+      table { display: block; width: 100%; }
+      tbody { display: block; }
+      tr {
+        display: block;
+        margin-bottom: 8px;
+        border: 1px solid #aeb8c7;
+      }
+      th, td {
+        display: block;
+        width: 100%;
+        border: 0;
+        padding: 7px 9px;
+      }
+      th { border-bottom: 1px solid #c8d1df; }
+      code { overflow-wrap: anywhere; }
+      .note { text-align: left; }
+    }
+
+    @media print {
+      html { scroll-snap-type: none; }
+      .topbar { display: none; }
+      .slide {
+        min-height: 100vh;
+        padding: 16mm;
+        break-after: page;
+      }
+      .card { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">LeadScout-AI · Test Cases</div>
+    <nav class="nav" aria-label="Test case navigation">
+      <a href="#tc001">1</a><a href="#tc002">2</a><a href="#tc003">3</a>
+      <a href="#tc004">4</a><a href="#tc005">5</a><a href="#tc006">6</a>
+      <a href="#tc007">7</a><a href="#tc008">8</a><a href="#tc009">9</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="slide" id="tc001">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Functional Test</p>
+        <h1>Test Case 1</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC001</td></tr>
+            <tr><th>Test Objective</th><td>Verify a valid pipeline request creates and persists a lead.</td></tr>
+            <tr><th>Input</th><td>Valid JWT; POST <code>/api/pipeline/run</code> with query “Bakery”, industry “Bakery Shop”, location “Pune”, and a reachable local <code>targetUrl</code>.</td></tr>
+            <tr><th>Expected Output</th><td>HTTP 200; status is COMPLETED; one lead is returned and is visible in <code>GET /api/leads</code> for the same user.</td></tr>
+            <tr><th>Actual Output</th><td>Record the response JSON and verify the saved lead after running.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Fill Actual Output and change Result only after executing the test.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc002">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Functional Test</p>
+        <h1>Test Case 2</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC002</td></tr>
+            <tr><th>Test Objective</th><td>Verify Serper-backed live company discovery.</td></tr>
+            <tr><th>Input</th><td>Valid JWT and Serper key; POST <code>/api/pipeline/run</code> with query “Bakery”, location “Pune”, and blank <code>targetUrl</code>. Use a mocked Serper response or a test key.</td></tr>
+            <tr><th>Expected Output</th><td>HTTP 200; status is COMPLETED; valid unique company results appear in the response and are saved as leads.</td></tr>
+            <tr><th>Actual Output</th><td>Record the HTTP status, discovered count, and returned lead count.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Mock provider responses where possible to avoid using live API quota.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc003">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Configuration Test</p>
+        <h1>Test Case 3</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC003</td></tr>
+            <tr><th>Test Objective</th><td>Verify missing Serper configuration is reported clearly.</td></tr>
+            <tr><th>Input</th><td>Valid JWT; unset <code>SERPER_API_KEY</code>; send a pipeline request with blank <code>targetUrl</code>.</td></tr>
+            <tr><th>Expected Output</th><td>HTTP 503 with a clear live-discovery configuration error; no lead is created.</td></tr>
+            <tr><th>Actual Output</th><td>Record the error response and confirm the user's lead list is unchanged.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Use a test database or record the lead count before the request.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc004">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Extraction Test</p>
+        <h1>Test Case 4</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC004</td></tr>
+            <tr><th>Test Objective</th><td>Verify website extraction and graceful handling of an unreachable page.</td></tr>
+            <tr><th>Input</th><td>Run with a local static page containing a meta description and headings; repeat with an unreachable local URL such as <code>http://127.0.0.1:1/unreachable</code>.</td></tr>
+            <tr><th>Expected Output</th><td>Static page: description and headings are extracted. Unreachable page: pipeline still completes, saves the lead, and marks public extraction unavailable.</td></tr>
+            <tr><th>Actual Output</th><td>Record extracted description for the first run and fallback description for the second.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">A local test server makes this test repeatable without relying on third-party websites.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc005">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Authorization Test</p>
+        <h1>Test Case 5</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC005</td></tr>
+            <tr><th>Test Objective</th><td>Verify leads are isolated by authenticated user.</td></tr>
+            <tr><th>Input</th><td>Create one lead for User A and another for User B; request <code>GET /api/leads</code> once with each user's JWT.</td></tr>
+            <tr><th>Expected Output</th><td>User A receives only User A's lead; User B receives only User B's lead.</td></tr>
+            <tr><th>Actual Output</th><td>Record each response's lead IDs and confirm there is no cross-user data.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Use separate test users and a clean test database.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc006">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Validation Test</p>
+        <h1>Test Case 6</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC006</td></tr>
+            <tr><th>Test Objective</th><td>Verify invalid pipeline input is rejected before discovery.</td></tr>
+            <tr><th>Input</th><td>Valid JWT; POST <code>/api/pipeline/run</code> with an empty query, for example <code>{"query":"","industry":"Bakery","location":"Pune","targetUrl":""}</code>.</td></tr>
+            <tr><th>Expected Output</th><td>HTTP 400 with a query validation error; no lead is created.</td></tr>
+            <tr><th>Actual Output</th><td>Record the status, error body, and lead count before/after.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">This case should not call Serper or an LLM provider.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc007">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Provider Compatibility Test</p>
+        <h1>Test Case 7</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC007</td></tr>
+            <tr><th>Test Objective</th><td>Verify an OpenAI-compatible provider response is parsed.</td></tr>
+            <tr><th>Input</th><td>Set <code>LLM_PROVIDER=openai-compatible</code>, test base URL, key, and model; mock <code>/chat/completions</code> to return valid analysis JSON; call <code>POST /api/leads/{id}/analysis</code>.</td></tr>
+            <tr><th>Expected Output</th><td>HTTP 200; analysis fields match the mocked JSON; the provider receives the configured model and authorization header.</td></tr>
+            <tr><th>Actual Output</th><td>Record the response fields and captured mock-request details (never record the key).</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Use a local HTTP stub; do not send test prompts to a paid provider.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc008">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Gemini Integration Test</p>
+        <h1>Test Case 8</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC008</td></tr>
+            <tr><th>Test Objective</th><td>Verify native Gemini chat and embedding request/response handling.</td></tr>
+            <tr><th>Input</th><td>Set <code>LLM_PROVIDER=gemini</code> and <code>EMBEDDING_PROVIDER=gemini</code>; mock Gemini <code>:generateContent</code> and <code>:embedContent</code> responses with valid JSON and vector values.</td></tr>
+            <tr><th>Expected Output</th><td>Chat JSON is parsed into the analysis response; embedding vector is stored under the Gemini/model profile.</td></tr>
+            <tr><th>Actual Output</th><td>Record the analysis result, vector size, and stored embedding profile.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Use a local HTTP stub so the test needs no Gemini key or quota.</p>
+      </article>
+    </section>
+
+    <section class="slide" id="tc009">
+      <article class="card">
+        <p class="eyebrow">LeadScout-AI · Resilience Test</p>
+        <h1>Test Case 9</h1>
+        <table>
+          <tbody>
+            <tr><th>Test Case ID</th><td>TC009</td></tr>
+            <tr><th>Test Objective</th><td>Verify embedding-provider failure does not roll back lead creation.</td></tr>
+            <tr><th>Input</th><td>Run the pipeline with a local target page; mock the embedding endpoint to return HTTP 429.</td></tr>
+            <tr><th>Expected Output</th><td>Pipeline returns COMPLETED; the lead remains in <code>GET /api/leads</code>; backend logs the RAG indexing failure without <code>UnexpectedRollbackException</code>.</td></tr>
+            <tr><th>Actual Output</th><td>Record pipeline status, lead presence, and the warning log.</td></tr>
+            <tr><th>Result</th><td><span class="pending">Pending</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">This is an expected-resilience test, not a reason to mark the lead pipeline failed.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

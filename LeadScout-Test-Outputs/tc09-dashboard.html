@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | LeadScout-AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Spline+Sans:wght@400;500;600&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body><div class="app-shell page-fill">
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="tc09-dashboard.html"><span class="brand-mark material-symbols-outlined">radar</span><span>LeadScout-AI</span></a>
+    <nav class="desktop-nav"><a class="nav-item active" href="tc09-dashboard.html"><span class="material-symbols-outlined">dashboard</span>Dashboard</a><a class="nav-item" href="tc05-search.html"><span class="material-symbols-outlined">groups</span>Leads</a><a class="nav-item" href="tc03-lead-generation.html"><span class="material-symbols-outlined">rocket_launch</span>Run Pipeline</a><a class="nav-item" href="tc09-dashboard.html"><span class="material-symbols-outlined">analytics</span>Analytics</a><a class="nav-item" href="tc09-dashboard.html"><span class="material-symbols-outlined">campaign</span>Campaigns</a></nav>
+    <div class="user-actions"><a class="avatar" href="tc09-dashboard.html">AS</a><a class="icon-button material-symbols-outlined" href="tc02-login.html">logout</a></div>
+  </div></header>
+  <main class="page-frame">
+    <div class="page-heading"><div><p class="eyebrow">Workspace overview</p><h1>Dashboard</h1></div><a class="button primary" href="tc03-lead-generation.html"><span class="material-symbols-outlined">rocket_launch</span>Run pipeline</a></div>
+    <div class="metric-grid">
+      <article class="metric-card"><span class="metric-icon material-symbols-outlined">apartment</span><div><span>Discovered companies</span><strong>24</strong></div></article>
+      <article class="metric-card"><span class="metric-icon material-symbols-outlined">verified</span><div><span>Qualified leads</span><strong>18</strong></div></article>
+      <article class="metric-card"><span class="metric-icon material-symbols-outlined">speed</span><div><span>Average score</span><strong>76</strong></div></article>
+      <article class="metric-card"><span class="metric-icon material-symbols-outlined">local_fire_department</span><div><span>Hot leads</span><strong>7</strong></div></article>
+    </div>
+    <div class="dashboard-grid">
+      <section class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">Lead health</p><h2>Qualification distribution</h2></div></div>
+        <div class="distribution">
+          <div class="distribution-row"><span class="dot hot"></span><span>Hot</span><strong>7</strong></div>
+          <div class="distribution-row"><span class="dot warm"></span><span>Warm</span><strong>8</strong></div>
+          <div class="distribution-row"><span class="dot cold"></span><span>Cold</span><strong>9</strong></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">Industries</p><h2>Industry distribution</h2></div></div>
+        <div class="analytics-bars">
+          <div class="analytics-row"><span>Bakery</span><div><i style="width:76%"></i></div><strong>9</strong></div>
+          <div class="analytics-row"><span>Logistics</span><div><i style="width:66%"></i></div><strong>8</strong></div>
+          <div class="analytics-row"><span>Retail</span><div><i style="width:58%"></i></div><strong>7</strong></div>
+          <div class="analytics-row"><span>Software</span><div><i style="width:42%"></i></div><strong>5</strong></div>
+          <div class="analytics-row"><span>Healthcare</span><div><i style="width:33%"></i></div><strong>4</strong></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div></body>
+</html>

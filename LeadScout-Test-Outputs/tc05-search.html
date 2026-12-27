@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leads | LeadScout-AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Spline+Sans:wght@400;500;600&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body><div class="app-shell page-fill">
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="tc09-dashboard.html"><span class="brand-mark material-symbols-outlined">radar</span><span>LeadScout-AI</span></a>
+    <nav class="desktop-nav"><a class="nav-item" href="tc09-dashboard.html"><span class="material-symbols-outlined">dashboard</span>Dashboard</a><a class="nav-item active" href="tc05-search.html"><span class="material-symbols-outlined">groups</span>Leads</a><a class="nav-item" href="tc03-lead-generation.html"><span class="material-symbols-outlined">rocket_launch</span>Run Pipeline</a><a class="nav-item" href="tc09-dashboard.html"><span class="material-symbols-outlined">analytics</span>Analytics</a></nav>
+    <div class="user-actions"><a class="avatar" href="tc09-dashboard.html">AS</a><a class="icon-button material-symbols-outlined" href="tc02-login.html">logout</a></div>
+  </div></header>
+  <main class="page-frame">
+    <div class="page-heading"><div><p class="eyebrow">CRM</p><h1>Leads</h1></div><div class="button-row"><a class="button secondary" href="tc08-export.html"><span class="material-symbols-outlined">download</span>Export CSV</a><a class="button primary" href="tc03-lead-generation.html"><span class="material-symbols-outlined">add</span>Discover leads</a></div></div>
+    <section class="panel">
+      <div class="toolbar"><label class="search-box"><span class="material-symbols-outlined">search</span><input value="bakery" placeholder="Search company, domain, industry" readonly></label><select><option>ALL</option><option>HOT</option><option>WARM</option><option>COLD</option></select></div>
+      <div class="table-wrap"><table><thead><tr><th>Company</th><th>Industry</th><th>Location</th><th>Score</th><th>Category</th><th>Status</th><th></th></tr></thead><tbody>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Kaveri Bakehouse</strong><span>kaveribakehouse.example</span></a></td><td>Bakery</td><td>Pune</td><td><span class="score"><strong>91</strong>/100</span></td><td><span class="badge hot">HOT</span></td><td>NEW</td><td>›</td></tr>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Oven &amp; Grain</strong><span>ovenandgrain.example</span></a></td><td>Artisan Bakery</td><td>Pune</td><td><span class="score"><strong>84</strong>/100</span></td><td><span class="badge hot">HOT</span></td><td>NEW</td><td>›</td></tr>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Crust Corner</strong><span>crustcorner.example</span></a></td><td>Bakery</td><td>Pune</td><td><span class="score"><strong>78</strong>/100</span></td><td><span class="badge warm">WARM</span></td><td>NEW</td><td>›</td></tr>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Maple Street Bakes</strong><span>maplestreetbakes.example</span></a></td><td>Bakery</td><td>Nashik</td><td><span class="score"><strong>72</strong>/100</span></td><td><span class="badge warm">WARM</span></td><td>NEW</td><td>›</td></tr>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Daily Loaf Co.</strong><span>dailyloaf.example</span></a></td><td>Retail Bakery</td><td>Pune</td><td><span class="score"><strong>66</strong>/100</span></td><td><span class="badge warm">WARM</span></td><td>CONTACTED</td><td>›</td></tr>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Flour &amp; Fire</strong><span>flourandfire.example</span></a></td><td>Artisan Bakery</td><td>Kolhapur</td><td><span class="score"><strong>59</strong>/100</span></td><td><span class="badge cold">COLD</span></td><td>NEW</td><td>›</td></tr>
+        <tr><td><a class="company-link" href="tc04-extraction.html"><strong>Little Oven Studio</strong><span>littleoven.example</span></a></td><td>Bakery</td><td>Pune</td><td><span class="score"><strong>53</strong>/100</span></td><td><span class="badge cold">COLD</span></td><td>NEW</td><td>›</td></tr>
+      </tbody></table></div>
+    </section>
+  </main>
+</div></body>
+</html>
