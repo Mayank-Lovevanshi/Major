@@ -9,3 +9,8 @@ dist/
 *.mv.db
 *.trace.db/backend-git-backup/
 /backend-git-backup/
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3

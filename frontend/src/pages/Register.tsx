@@ -15,7 +15,7 @@ export default function Register() {
     if (password !== confirm) { setError('Passwords do not match'); return; }
     setLoading(true); setError('');
     try { await register(fullName, email, password); }
-    catch (err: any) { setError(err?.response?.data?.error || 'Unable to create account'); }
+    catch (err: any) { setError(err?.response?.data?.error || err?.response?.data?.detail || 'Unable to create account'); }
     finally { setLoading(false); }
   };
   return (
