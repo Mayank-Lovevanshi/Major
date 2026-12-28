@@ -29,7 +29,7 @@ public class RagIndexingJob {
     @Column(name = "source_fingerprint", nullable = false, length = 64)
     private String sourceFingerprint;
 
-    @Column(name = "evidence_json", columnDefinition = "MEDIUMTEXT")
+    @Column(name = "evidence_json", columnDefinition = "text")
     private String evidenceJson;
 
     @Column(nullable = false, length = 20)

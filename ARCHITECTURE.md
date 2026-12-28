@@ -34,7 +34,7 @@ The runtime is a **full-stack client/server application implemented as a modular
 |---|---|---|
 | Backend runtime | Java 21; Spring Boot 4.2.0; Maven Wrapper 3.3.4 / Maven 3.10.2 | Application lifecycle, dependency injection, HTTP API, configuration |
 | HTTP/API | Spring MVC (`spring-boot-starter-web`) | JSON REST endpoints and request mapping |
-| Persistence | Spring Data JPA / Hibernate; H2 by default, MySQL profile; Flyway | Relational storage, repository access, versioned schema migration |
+| Persistence | Spring Data JPA / Hibernate; PostgreSQL default, legacy MySQL profile; Flyway; H2 test scope only | Relational storage, repository access, versioned schema migration |
 | Security | Spring Security, JJWT 0.12.6, BCrypt | Stateless bearer-token authentication and password hashing |
 | Scraping / HTTP | Apache HttpClient 5, Jsoup, Java `HttpClient` | Public-site retrieval/parsing, Serper and model-provider HTTP calls |
 | AI JSON | Jackson (including `tools.jackson` APIs in provider/service source) | Request/response JSON and structured-output validation |
@@ -52,7 +52,7 @@ The backend dependency versions managed by the Spring Boot parent are not repeat
 flowchart LR
     Browser["Browser: React SPA<br/>React Router + AuthContext"]
     API["Spring Boot REST API<br/>controllers → services"]
-    DB[("Relational DB<br/>H2 default / MySQL profile")]
+    DB[("Relational DB<br/>PostgreSQL default")]
     PQ["Pipeline DB queue<br/>SearchRun status"]
     RW["Pipeline worker pool"]
     RQ["RAG DB queue<br/>RagIndexingJob"]
@@ -98,8 +98,9 @@ All backend packages are under `com.major.lead_scout`. Spring component scanning
 | `security/` | `SecurityConfig`, `JwtAuthenticationFilter`, `JwtService`, and in-memory `RateLimitingFilter` |
 | `service/` | Business workflows: discovery, scraping, pipeline processing, qualification, AI, RAG, dashboard and persistence |
 | `service/llm/` | `LlmProvider`, provider adapters, registry, retries and provider-level circuit breakers |
-| `src/main/resources/db/migration/` | MySQL Flyway SQL migrations V1–V13 and a Java V14 migration |
-| `src/main/resources/db/migration-h2/` | H2 baseline/current schema and H2-specific V14 migration |
+| `src/main/resources/db/migration-postgresql/` | PostgreSQL current-schema baseline |
+| `src/main/resources/db/migration/` | Historical MySQL Flyway SQL migrations V1–V15 and Java V14; retained unchanged |
+| `src/main/resources/db/migration-h2/` | H2 baseline and migration fixtures used by tests only |
 | `src/main/resources/prompts/v1/` | Versioned system/user prompt pairs for analysis, strategy and outreach |
 
 Primary dependency direction is:
@@ -485,7 +486,12 @@ flowchart LR
 
 ## 7. Database architecture
 
-Default runtime storage is file-backed H2 at `./data/leadscout`; the `mysql` Spring profile configures MySQL. `spring.jpa.hibernate.ddl-auto=validate` means Flyway, not Hibernate schema generation, owns the schema. The profile's live migration/startup behavior was not verified against a running MySQL instance.
+Default runtime storage is PostgreSQL using `DB_HOST`, `DB_PORT`, `DB_NAME`,
+`DB_USERNAME`, and `DB_PASSWORD`, with HikariCP. There is no H2 runtime profile
+or automatic database fallback; H2 is test-scoped. The legacy `mysql` profile
+remains available with its existing MySQL migrations.
+`spring.jpa.hibernate.ddl-auto=validate` means Flyway, not Hibernate
+schema generation, owns the schema.
 
 ### Tables and responsibilities
 
@@ -645,7 +651,10 @@ There is no database vector index or full-text index declared in the source migr
 - Run, qualification, company, lead, AI result, outreach and RAG job state are stored as free-form strings, not database enums/check constraints. Application logic carries the allowed status vocabularies.
 - `LeadQualificationService.qualify` itself has no `@Transactional` annotation. In the pipeline path, its repository writes therefore commit through repository transactions rather than one transaction spanning the complete qualification attempt; the successful qualification row and the subsequent `LeadRecord` score update are separate persistence operations. Requalification called through `LeadService.requalify` does run under that outer service transaction.
 
-Flyway migrations document schema evolution: persistent queued runs (V3), company/lead deduplication and run link table (V4), evidence qualification (V5), scrape tracking (V6), versioned AI results (V7), chunk metadata/deduplication (V8), pipeline logs (V9), outcome metrics (V11), asynchronous RAG jobs (V12), RAG running/indexing status (V13), and status backfill (Java V14). The H2 branch has a consolidated baseline schema plus H2 V14. Existing database contents were intentionally not read.
+The PostgreSQL Flyway location creates the current 12-table schema from a
+PostgreSQL-specific V1 baseline; it does not replay MySQL SQL. Historical MySQL
+migrations remain unchanged. H2 schema/migration fixtures are used only by
+test-scoped compatibility tests.
 
 ## 8. Concurrency and background processing
 
@@ -714,8 +723,9 @@ flowchart TD
 | `robots.txt` | Crawling-permission check before each page request. | One-hour per-origin cache; user agent `LeadScoutAI/1.0`. HTTP 404/410 allow all; other 4xx and 5xx are denied/failed; denied page yields `DISALLOWED`. Robots redirects are bounded and destination-checked. This is implemented policy logic, not a guarantee about all site terms or live policy interpretation. |
 | Gemini API | Native Gemini chat JSON and embedding implementation. Provider/model/key/base URL settings use `leadscout.llm.*` and `leadscout.embedding.*`. | `GeminiProvider` requests `generateContent` and `embedContent`; checks response shape and vector validity; provider registry applies retries/circuit breaker. |
 | OpenAI-compatible API | Chat Completions and embeddings for OpenAI or compatible endpoints. | `OpenAiCompatibleProvider` calls `/chat/completions` and `/embeddings`; the runtime compatibility of arbitrary vendor APIs is not statically verifiable. |
-| H2 | Default file-backed local DB configured in `application.properties`. | JPA/Flyway. Existing on-disk H2 state was not inspected. |
-| MySQL | Optional `mysql` profile (`application-mysql.properties`), MySQL connector and Flyway MySQL module. | JPA schema validation and MySQL-specific Flyway migrations. No live MySQL instance was used to verify startup/schema matching. |
+| PostgreSQL | Default runtime database; `DB_*` environment variables and HikariCP. | Dedicated Flyway migration; app integration tests use PostgreSQL Testcontainers. |
+| H2 | Test-scoped only; no runtime profile or driver dependency. | H2-specific Flyway fixtures are used by compatibility tests. |
+| MySQL | Legacy optional `mysql` profile (`application-mysql.properties`), MySQL connector and Flyway MySQL module. | Historical MySQL-specific migration location retained without edits. |
 | Google Fonts | Browser-side typography and Material Symbols from `frontend/index.html`. | Browser downloads fonts/styles from Google CDN; it is not proxied by the backend. |
 | Spring Actuator | Backend health/info | Only `health,info` are exposed through the management web exposure setting; no metrics endpoint/exporter is configured here. |
 
@@ -750,7 +760,7 @@ These controls reduce SSRF and runaway crawling risks. They do not establish com
 - Discovery, qualification, scraping and AI responses have explicit validation/budgets; errors are surfaced through statuses and persisted logs.
 - Scraper has meaningful SSRF protections, manual redirect validation, response/page limits, robots checks and host throttling.
 - Qualification evidence and AI outputs are stored with version/context/citation data; outreach remains a review-only draft.
-- H2 and MySQL have explicit Flyway schema paths, and JPA is set to validate rather than silently create schema.
+- PostgreSQL is the default runtime database, and JPA is set to validate rather than silently create schema; H2 is test-scoped.
 - RAG jobs are profile/fingerprint deduplicated and retryable; embedding profile prevents incompatible vectors from being mixed.
 
 ### Flaws, tight coupling and scaling limits
@@ -769,7 +779,7 @@ These controls reduce SSRF and runaway crawling risks. They do not establish com
 12. **Deployment configuration gap:** CORS permits only local Vite origins; production browser origin configuration is not present in source. No Docker/Compose, Kubernetes or CI deployment manifests were found in the inspected project roots.
 13. **UI scope mismatch:** Campaigns, Research and Network are lead-backed generic workspaces rather than dedicated domain models. Signals and Opportunities are simple HOT/WARM lead filters. Settings is a placeholder. These route labels should not be interpreted as implemented CRM subsystems.
 14. **Partial-run UX:** backend returns a terminal partial status with result records, but `Pipeline.tsx` treats every terminal status except `COMPLETED` as an error and does not navigate to the results list.
-15. **Schema compatibility needs runtime confirmation:** MySQL migrations and entity annotations use different large-text declarations in some places (for example text columns versus `@Column(length=...)`). Since the MySQL profile uses Hibernate validation, actual MySQL startup should be checked; static source alone cannot establish whether the target dialect accepts every mapping.
+15. **Live PostgreSQL deployment remains unverified:** PostgreSQL 17 Testcontainers validate Flyway and the application persistence flows, but credentials for the local Docker PostgreSQL instance are not configured, so startup against that specific database was not confirmed.
 
 ### Security risks
 
@@ -813,7 +823,7 @@ These controls reduce SSRF and runaway crawling risks. They do not establish com
 - The implementation audit at `documentation/IMPLEMENTATION_AUDIT.md` is stale in specific areas: its “add factor-level persisted breakdown” and “persist structured strategy” items are already present through `LeadQualification.breakdownJson` and versioned `AiAgentResult` storage; its rate-limit description says per-client/per-route, while the filter keys by remote address and URI.
 - `frontend/README.md` is the default React/Vite template guide, not a LeadScout product guide.
 - `backend/lead-scout/repomix-backend.md` and root `repomix-frontend.md` are generated snapshots and contain route/controller representations that differ from the active source. They should not be treated as source-of-truth architecture.
-- No live HTTP provider, external website, MySQL server, browser session, or deployment configuration was exercised. Static analysis cannot verify quota behavior, model JSON compatibility, DB dialect validation, actual CORS ingress, production secret injection, scheduler thread behavior in deployment, or remote-site robots responses.
+- PostgreSQL Flyway, Hibernate validation, authentication, pipeline persistence, and RAG vector retrieval were exercised against PostgreSQL Testcontainers. The local PostgreSQL 18.7 database was also bootstrapped from an empty schema, and the application returned a healthy response on port 8080. No live HTTP provider, external website, MySQL server, browser session, or production deployment was exercised. Static analysis cannot verify quota behavior, model JSON compatibility, actual CORS ingress, production secret injection, scheduler thread behavior in deployment, or remote-site robots responses.
 
 ## 13. Useful source navigation
 

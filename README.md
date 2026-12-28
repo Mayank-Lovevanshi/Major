@@ -1,6 +1,6 @@
 # LeadScout-AI
 
-LeadScout-AI is a full-stack B2B lead discovery workspace built with Spring Boot, React, JPA/Hibernate, and MySQL/H2.
+LeadScout-AI is a full-stack B2B lead discovery workspace built with Spring Boot, React, JPA/Hibernate, and PostgreSQL.
 
 ## Project layout
 
@@ -13,7 +13,7 @@ LeadScout-AI is a full-stack B2B lead discovery workspace built with Spring Boot
 - Java 21
 - Maven or the included Maven wrapper
 - Node.js 22+ and npm
-- Optional: MySQL 8+
+- PostgreSQL 17+ (or a compatible supported PostgreSQL version)
 - Optional: Serper API key for live company discovery
 - Optional: Gemini or OpenAI-compatible LLM credentials
 
@@ -22,27 +22,30 @@ LeadScout-AI is a full-stack B2B lead discovery workspace built with Spring Boot
 ```bash
 cd backend/lead-scout
 cp -n ../../.env.example ../../.env
-# Edit ../../.env and add your API keys.
+# Edit ../../.env with PostgreSQL credentials and any provider API keys.
 ./mvnw spring-boot:run
 ```
 
 The backend loads settings from the repository-root `.env` file (which is ignored
-by Git). It uses H2 by default at `./data/leadscout`. MySQL can be enabled with:
+by Git). PostgreSQL is the default database; set `DB_HOST`, `DB_PORT`, `DB_NAME`,
+`DB_USERNAME`, and `DB_PASSWORD` there. Flyway applies the PostgreSQL migrations
+from `backend/lead-scout/src/main/resources/db/migration-postgresql/` before
+Hibernate validates the schema. The app fails startup if the PostgreSQL
+connection is unavailable; there is no automatic H2 fallback.
 
-```bash
-export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/leadscout?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
-export SPRING_DATASOURCE_USERNAME='leadscout'
-export SPRING_DATASOURCE_PASSWORD='change-me'
-export SPRING_DATASOURCE_DRIVER='com.mysql.cj.jdbc.Driver'
-export JWT_SECRET='a-long-random-secret-at-least-64-characters-for-production'
-./mvnw spring-boot:run
-```
-
-Create the MySQL database before startup:
+For a new local database, create an application role and database using your
+PostgreSQL administration account:
 
 ```sql
-CREATE DATABASE leadscout CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE ROLE leadscout LOGIN PASSWORD 'replace-with-a-local-password';
+CREATE DATABASE leadscout OWNER leadscout;
 ```
+
+Set `DB_USERNAME` and `DB_PASSWORD` in `.env` to match that role. Do not put
+real credentials in source control. The application uses HikariCP and keeps
+`spring.jpa.hibernate.ddl-auto=validate`; Flyway creates the schema on first
+startup and is the only schema writer. H2 is a test-scoped dependency and is
+not available as a runtime fallback.
 
 Backend health: `http://localhost:8080/actuator/health`
 
@@ -153,23 +156,18 @@ and WARM thresholds with `QUALIFICATION_HOT_THRESHOLD` (75) and
 classification; a verified mandatory criterion that is not met forces a COLD
 category even if the point total crosses the HOT threshold.
 
-## MySQL and Flyway
+## PostgreSQL and Flyway
 
-Start with the MySQL profile:
+The PostgreSQL-specific Flyway baseline is in
+`backend/lead-scout/src/main/resources/db/migration-postgresql/`. It creates
+the current application schema in a fresh database; no H2 data is imported.
+The historical MySQL migrations in `src/main/resources/db/migration/` remain
+for the opt-in `mysql` profile and are not used by the default PostgreSQL
+configuration.
 
-```bash
-export SPRING_PROFILES_ACTIVE=mysql
-export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/leadscout?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
-export SPRING_DATASOURCE_USERNAME='leadscout'
-export SPRING_DATASOURCE_PASSWORD='change-me'
-./mvnw spring-boot:run
-```
-
-Flyway migrations are in `src/main/resources/db/migration/`.
-The default H2 profile uses the H2-specific migrations in
-`src/main/resources/db/migration-h2/`; existing H2 databases without Flyway
-history are baselined at version 13 and upgraded without recreating the database.
-Hibernate validates the migrated schema at startup.
+PostgreSQL integration tests use Testcontainers to verify Flyway, Hibernate
+schema validation, authentication, persistence and RAG retrieval against
+PostgreSQL. H2 is used only by test-scoped compatibility/migration tests.
 
 ## API overview
 

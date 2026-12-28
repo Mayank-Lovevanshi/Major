@@ -41,6 +41,7 @@ class RagIndexingStatusMigrationTest {
                         updated_at TIMESTAMP
                     )
                     """);
+            statement.execute("CREATE TABLE lead_qualifications (id BIGINT PRIMARY KEY)");
             statement.execute("""
                     INSERT INTO search_runs
                         (id, status, rag_successful_count, rag_failed_count)
@@ -97,6 +98,15 @@ class RagIndexingStatusMigrationTest {
                     """)) {
                 assertTrue(inserted.next());
                 assertEquals("SKIPPED", inserted.getString(1));
+            }
+            try (ResultSet column = statement.executeQuery("""
+                    SELECT is_nullable
+                    FROM information_schema.columns
+                    WHERE table_name = 'lead_qualifications'
+                      AND column_name = 'criteria_assessment_json'
+                    """)) {
+                assertTrue(column.next());
+                assertEquals("YES", column.getString(1));
             }
         }
     }

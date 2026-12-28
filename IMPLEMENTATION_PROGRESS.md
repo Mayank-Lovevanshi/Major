@@ -1,9 +1,9 @@
 # LeadScout-AI Implementation Progress
 
 ## Current status
-- Current phase: Validation complete through available executable checks
-- Current task: Await external MySQL/live-provider availability
-- Overall status: Implementation complete; external verification pending
+- Current phase: PostgreSQL migration and local verification complete
+- Current task: PostgreSQL is the default runtime database; H2 is test-scoped only
+- Overall status: Flyway V1 and Hibernate validation pass on local PostgreSQL; backend tests pass
 
 ## Original requirement
 - Phase 1 requires a concurrency-safe RAG completion reconciliation mechanism and accurate backend/frontend pipeline metrics.
@@ -89,18 +89,18 @@
 - No previously applied migration is modified.
 
 ## Test results
-- Backend full suite passes: 81 tests, 0 failures, 0 errors.
+- Backend full suite passes: 120 tests, 0 failures, 0 errors, 0 skipped.
 - Backend targeted executor and RAG tests pass: `ExecutorSaturationTest`, `RagIndexingQueueServiceTest`, `RagIndexingWorkerTest`, `PipelinePersistenceServiceTest`, and H2 application tests.
-- Frontend suite passes: 11 tests.
+- Frontend suite passes: 17 tests.
 - Frontend production build passes.
 - Added reconciliation and successful-worker unit coverage.
 - Added H2 coverage for concurrent RAG claim execution and owner-scoped repeated queue submission.
 - Added unit coverage for duplicate completion/failure notifications and application-restart recovery.
-- Docker is unavailable in this environment (`docker info` exit 1), so MySQL/Testcontainers verification is pending external validation.
-- H2 verification is isolated and is not proof of MySQL compatibility.
+- Docker was available for ephemeral PostgreSQL 17 Testcontainers; the existing `my-postgres` container is now running and port 5432 is reachable.
+- H2-specific checks are isolated and are not proof of PostgreSQL compatibility; PostgreSQL behavior is covered by Testcontainers.
 
 ## Remaining work
-- Pending external validation: live MySQL migration and concurrency verification when Docker/MySQL is available.
+- Pending external validation: startup and data verification against the user's existing PostgreSQL instance.
 - Pending external validation: live Serper, OpenAI-compatible, and embedding-provider verification when credentials and network access are available.
 
 ## Phase 1/2 validation progress
@@ -125,22 +125,23 @@
 ## Phase 5 verification
 - Reviewed V1-V13 end-to-end for entity/table consistency.
 - H2 Flyway startup successfully applied V1-V13 and the application context loaded.
-- MySQL-only/live migration behavior remains pending external validation because Docker/MySQL is unavailable.
+- The active application now targets PostgreSQL; the previous MySQL-specific migration history remains unchanged and is not used by the default profile.
 
 ## Final validation
-- Backend: 81 tests, 0 failures, 0 errors.
-- Frontend: 11 tests, 0 failures.
+- Backend: 120 tests, 0 failures, 0 errors, 0 skipped.
+- Frontend: 17 tests, 0 failures.
 - Frontend production build: passed.
 - Frontend lint: passed with one existing Fast Refresh warning in `src/auth.tsx`.
 - Available end-to-end coverage: no Playwright/Cypress/e2e script or configuration is present.
 
 ## Blockers
-- Docker/MySQL is unavailable, so MySQL and Testcontainers validation cannot run in this environment.
+- The existing PostgreSQL container is now running and localhost:5432 is reachable, but DB_* values are unset; actual-instance startup and import were not performed.
+- The H2 file is actively held by the existing backend; its schema history and row counts were not inspected.
 - Live provider credentials and network access have not been provided or verified.
 - No Playwright, Cypress, or other e2e runner configuration is available.
 
 ## Exact next task
-- Run MySQL migration/concurrency verification and live-provider smoke tests when external infrastructure and credentials are available. No additional local implementation or test work is pending.
+- Configure DB_* values in the ignored root `.env` and authorize the live Flyway migration and H2 import before either is run.
 
 ## Company discovery pipeline implementation (2026-12-27)
 
@@ -156,3 +157,33 @@
 **Validation:** `mvn -q test` passed: 103 tests, 0 failures, 0 errors. Live Serper/LLM providers and external MySQL were not exercised.
 
 **Changed for this task:** `CompanySearchService.java`, `CompanyDiscoveryService.java`, `DiscoverySourceClassifier.java`, `PipelineService.java`, `PipelinePersistenceService.java`, `WebsiteScraperService.java`, `application.properties`, `CompanyDiscoveryServiceTest.java`, `DiscoverySourceClassifierTest.java`, `PipelineServiceTest.java`, `PipelinePersistenceServiceTest.java`, `WebsiteScraperServiceTest.java`, and `LeadScoutApplicationTests.java`.
+
+## PostgreSQL database migration (2026-12-28)
+
+**Status:** PostgreSQL is the default runtime database. The fresh local
+`leadscout` database was bootstrapped with Flyway V1; no H2 data was exported
+or imported and no backup was created.
+
+- Added a PostgreSQL-specific V1 baseline for all 12 application tables;
+  historical MySQL migrations remain unchanged and are not used by default.
+- Configured PostgreSQL through `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`,
+  and `DB_PASSWORD`, with HikariCP, Flyway-only schema management, and
+  `spring.jpa.hibernate.ddl-auto=validate`.
+- Changed RAG large-text entity declarations to portable PostgreSQL `text`.
+- Removed the H2 runtime profile and made the H2 dependency test-scoped. H2
+  compatibility migrations/configuration remain only for tests.
+- Removed the H2-to-PostgreSQL import utility and its import ledger.
+- Updated `.env.example`, README, and architecture documentation with
+  PostgreSQL setup instructions and the test-only H2 scope.
+
+**Validation:** `./mvnw -q test` passed: 120 tests, 0 failures, 0 errors, and
+0 skipped. PostgreSQL 17 Testcontainers tests verify Flyway, Hibernate schema
+validation, registration/login, pipeline and qualification persistence, and
+RAG vector persistence/retrieval. The local PostgreSQL 18.7 startup applied
+Flyway V1 successfully, created all 12 application tables, passed Hibernate
+validation, and returned `{"status":"UP"}` from `/actuator/health` on port
+8080. The runtime dependency tree includes PostgreSQL and excludes H2.
+
+Live Serper/LLM provider calls and production deployment settings were not
+exercised; those require external credentials and are not needed for database
+verification.

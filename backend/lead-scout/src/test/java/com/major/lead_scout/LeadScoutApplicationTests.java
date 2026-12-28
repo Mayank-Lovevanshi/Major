@@ -3,9 +3,18 @@ package com.major.lead_scout;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import com.major.lead_scout.dto.ApiDtos.AgentExecutionResponse;
 import com.major.lead_scout.dto.ApiDtos.SearchRequest;
 import com.major.lead_scout.dto.ApiDtos.StatusRequest;
@@ -38,6 +47,8 @@ import com.major.lead_scout.service.RagService;
 import com.major.lead_scout.service.RagChunkPersistenceService;
 import com.major.lead_scout.service.RagIndexingQueueService;
 import com.major.lead_scout.service.ResearchEvidence;
+import com.major.lead_scout.service.llm.LlmProviderRegistry;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
@@ -49,6 +60,11 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
 		"leadscout.llm.api-key=test",
@@ -58,10 +74,32 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 		"leadscout.embedding.api-key=test",
 		"leadscout.embedding.base-url=http://127.0.0.1:1/v1",
 		"leadscout.embedding.model=test-embedding-model",
-		"leadscout.research.timeout-ms=250",
-		"spring.datasource.url=jdbc:h2:mem:leadscout-tests;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+		"leadscout.research.timeout-ms=250"
 })
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
 class LeadScoutApplicationTests {
+	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	@Container
+	private static final PostgreSQLContainer<?> POSTGRES =
+			new PostgreSQLContainer<>("postgres:17-alpine")
+					.withDatabaseName("leadscout")
+					.withUsername("leadscout")
+					.withPassword("test-password");
+
+	@DynamicPropertySource
+	static void configurePostgres(DynamicPropertyRegistry registry) {
+		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+		registry.add("spring.datasource.username", POSTGRES::getUsername);
+		registry.add("spring.datasource.password", POSTGRES::getPassword);
+		registry.add("spring.flyway.locations", () -> "classpath:db/migration-postgresql");
+	}
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+	@Autowired
+	private MockMvc mockMvc;
 	@Autowired
 	private JwtService jwtService;
 	@Autowired
@@ -101,6 +139,50 @@ class LeadScoutApplicationTests {
 
 	@Test
 	void contextLoads() {
+	}
+
+	@Test
+	void applicationUsesPostgresAndMigratesTheCurrentSchema() {
+		assertTrue(jdbcTemplate.queryForObject("SELECT version() LIKE 'PostgreSQL%'", Boolean.class));
+		assertEquals(12, jdbcTemplate.queryForObject("""
+				SELECT COUNT(*) FROM information_schema.tables
+				WHERE table_schema = 'public'
+				  AND table_name IN ('users', 'companies', 'leads', 'search_runs',
+				      'search_run_leads', 'lead_qualifications', 'outreach_drafts',
+				      'ai_agent_results', 'rag_chunks', 'rag_indexing_jobs',
+				      'pipeline_execution_logs', 'agent_execution_logs')
+				""", Integer.class));
+	}
+
+	@Test
+	void registrationLoginAndAuthenticatedProfileUsePostgres() throws Exception {
+		String email = "postgres-auth-" + UUID.randomUUID() + "@example.test";
+		String registration = """
+				{"fullName":"Postgres User","email":"%s","password":"test-password-123"}
+				""".formatted(email);
+		MvcResult registered = mockMvc.perform(post("/api/auth/register")
+						.contentType(APPLICATION_JSON)
+						.content(registration))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.user.email").value(email))
+				.andReturn();
+
+		String login = """
+				{"email":"%s","password":"test-password-123"}
+				""".formatted(email);
+		MvcResult loggedIn = mockMvc.perform(post("/api/auth/login")
+						.contentType(APPLICATION_JSON)
+						.content(login))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.user.email").value(email))
+				.andReturn();
+		String token = JSON.readTree(loggedIn.getResponse().getContentAsString())
+				.get("token").textValue();
+
+		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.email").value(email));
+		assertTrue(JSON.readTree(registered.getResponse().getContentAsString()).has("token"));
 	}
 
 	@Test
@@ -373,6 +455,36 @@ class LeadScoutApplicationTests {
 				company, owner.getId(), "rag-persistence-profile");
 		assertEquals(1, persisted.size());
 		assertEquals(40_000, persisted.getFirst().getEmbeddingJson().length());
+	}
+
+	@Test
+	void persistedPostgresEmbeddingsAreAvailableToRagRetrieval() {
+		AppUser owner = users.save(new AppUser("RAG Retrieval Owner",
+				UUID.randomUUID() + "@leadscout.local", "test-hash"));
+		Company company = companies.save(new Company(owner, "RAG Retrieval", "rag-retrieval.example"));
+		String profile = "postgres-retrieval-profile";
+		String model = "test-embedding-model";
+		RagChunk chunk = new RagChunk(owner, company, profile,
+				"https://rag-retrieval.example", "Managed security services", "retrieval-chunk");
+		chunk.setEmbeddingJson("[1.0,0.0]");
+		chunk.setEmbeddingModel("openai-compatible:" + model + ":2");
+		ragChunks.saveAndFlush(chunk);
+
+		LlmProviderRegistry providers = org.mockito.Mockito.mock(LlmProviderRegistry.class);
+		org.mockito.Mockito.when(providers.embeddingProfile(
+				"openai-compatible", "https://provider.example/v1", model, 2)).thenReturn(profile);
+		org.mockito.Mockito.when(providers.embed(
+				"openai-compatible", "test-key", "https://provider.example/v1", model,
+				"security services", "RETRIEVAL_QUERY", 2, 250)).thenReturn(new double[]{1.0, 0.0});
+		RagService postgresRag = new RagService(ragChunks, ragChunkPersistence, providers,
+				"openai-compatible", "test-key", "https://provider.example/v1",
+				model, 2, 250, 120, 20, 0.5, 5);
+
+		List<RagService.RagResult> results = postgresRag.retrieve(company, "security services", 5);
+
+		assertEquals(1, results.size());
+		assertEquals("Managed security services", results.getFirst().content());
+		assertEquals(1.0, results.getFirst().score(), 0.0001);
 	}
 
 	@Test

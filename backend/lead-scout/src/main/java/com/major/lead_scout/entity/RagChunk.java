@@ -32,7 +32,7 @@ public class RagChunk {
     private Instant extractedAt;
     @Column(length = 300)
     private String embeddingModel;
-    @Column(columnDefinition = "MEDIUMTEXT")
+    @Column(columnDefinition = "text")
     private String embeddingJson;
     @Column(nullable = false)
     private Instant createdAt = Instant.now();

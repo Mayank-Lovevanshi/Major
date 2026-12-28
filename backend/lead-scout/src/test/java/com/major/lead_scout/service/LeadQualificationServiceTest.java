@@ -16,6 +16,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -304,11 +305,11 @@ class LeadQualificationServiceTest {
     @Test
     void optionalCriterionNotMetDoesNotGateOtherwiseQualifiedLead() throws Exception {
         Fixture fixture = fixture();
-        String response = jsonMapper.writeValueAsString(outputWithCriteria(
-                new int[]{30, 20, 20, 15, 10, 5}, List.of(), List.of("O1"), null))
-                .replace("\"criterionId\":\"O1\",\"status\":\"MET\"",
-                        "\"criterionId\":\"O1\",\"status\":\"NOT_MET\"");
-        stubResponse(fixture.llm(), jsonMapper.readTree(response));
+        ObjectNode response = (ObjectNode) outputWithCriteria(
+                new int[]{30, 20, 20, 15, 10, 5}, List.of(), List.of("O1"), null);
+        ((ObjectNode) response.get("optionalCriteriaAssessment").get(0))
+                .put("status", "NOT_MET");
+        stubResponse(fixture.llm(), response);
 
         LeadQualification result = fixture.service().qualify(fixture.lead(),
                 context(List.of(), List.of("Uses cloud tools")), evidence(), null);
